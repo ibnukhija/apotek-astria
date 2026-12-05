@@ -51,4 +51,21 @@ class SeederTest extends TestCase
             $this->assertSame((int) $obat->stok, (int) $obat->batches()->sum('stok'), "Stok batch {$nama} tidak sinkron");
         }
     }
+
+    public function test_command_seed_jika_kosong_hanya_berjalan_saat_tabel_users_kosong(): void
+    {
+        $this->assertSame(0, User::count());
+
+        $this->artisan('app:seed-jika-kosong')->assertExitCode(0);
+        $this->assertGreaterThan(0, User::count());
+        $jumlahObatPertama = Obat::count();
+
+        // Ubah stok satu obat -> panggilan kedua app:seed-jika-kosong tidak boleh menimpa data
+        $sanmol = Obat::where('nama_obat', 'Sanmol 500mg')->firstOrFail();
+        $sanmol->update(['stok' => 999]);
+
+        $this->artisan('app:seed-jika-kosong')->assertExitCode(0);
+        $this->assertSame($jumlahObatPertama, Obat::count());
+        $this->assertSame(999, (int) $sanmol->fresh()->stok);
+    }
 }
