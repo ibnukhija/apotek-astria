@@ -1,5 +1,6 @@
 package com.example.apotek_astria.ui.profil
 
+import com.example.apotek_astria.ui.web.WebViewActivity
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -53,6 +54,7 @@ import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import java.io.File
 import java.util.Locale
+
 
 class ProfilFragment : Fragment() {
 
@@ -120,6 +122,15 @@ class ProfilFragment : Fragment() {
                 Intent(requireContext(), ChatActivity::class.java)
             )
         }
+
+        binding.btnBukaPanduan.setOnClickListener {
+            startActivity(
+                Intent(requireContext(), WebViewActivity::class.java)
+                    .putExtra(WebViewActivity.EXTRA_URL, ApiConfig.URL_PANDUAN)
+                    .putExtra(WebViewActivity.EXTRA_JUDUL, "Panduan Penggunaan")
+            )
+        }
+
         tampilkan(Halaman.MENU)
         muatProfil()
     }
@@ -352,7 +363,7 @@ class ProfilFragment : Fragment() {
                         binding.tvNamaApotekMenu.text = namaApotek
                         binding.etNamaApotek.setText(namaApotek)
                         binding.etAlamat.setText(alamat)
-                        
+
                         sedangSinkronKoordinat = true
                         binding.etLatitude.setText(data.teks("latitude"))
                         binding.etLongitude.setText(data.teks("longitude"))
@@ -504,7 +515,7 @@ class ProfilFragment : Fragment() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { hasil ->
         val diizinkan = hasil[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            hasil[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+                hasil[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (diizinkan) {
             aktifkanLayerLokasi()
             aksiSetelahIzinLokasi?.invoke()
