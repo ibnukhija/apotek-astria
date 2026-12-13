@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Casts\AesCast;
 
 class Transaksi extends Model
 {
@@ -11,6 +12,14 @@ class Transaksi extends Model
 
     protected $table = 'transaksi';
     protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return [
+            'total_bayar' => AesCast::class . ':int',
+            'kembalian'   => AesCast::class . ':int',
+        ];
+    }
 
     public function getMetodeBayarLabelAttribute(): string
     {

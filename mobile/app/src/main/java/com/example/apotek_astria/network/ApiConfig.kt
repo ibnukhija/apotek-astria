@@ -41,15 +41,18 @@ object ApiConfig {
     fun sesiPref(context: Context) =
         context.applicationContext.getSharedPreferences(PREF_SESI, Context.MODE_PRIVATE)
 
-    fun ambilToken(context: Context): String? =
-        sesiPref(context).getString(KEY_TOKEN, null)
+    fun ambilToken(context: Context): String? {
+        val tersimpan = sesiPref(context).getString(KEY_TOKEN, null) ?: return null
+        return AesCrypto.decrypt(tersimpan) ?: tersimpan
+    }
 
     fun simpanSesi(context: Context, userId: Int, nama: String, token: String) {
+        val tokenTerenkripsi = AesCrypto.encrypt(token).ifBlank { token }
         sesiPref(context).edit().apply {
             putBoolean(KEY_LOGGED_IN, true)
             putInt(KEY_USER_ID, userId)
             putString(KEY_USER_NAMA, nama)
-            putString(KEY_TOKEN, token)
+            putString(KEY_TOKEN, tokenTerenkripsi)
             apply()
         }
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\AesCrypto;
 use App\Models\Kategori;
 use App\Models\KondisiStokObat;
 use App\Models\Obat;
@@ -425,10 +426,17 @@ class ApiController extends Controller
             $obat->opname_terakhir = $opname
                 ? ($opname->created_at?->format('d/m/Y') . ' (Fisik: ' . $opname->stok_fisik . ')')
                 : '';
+
+            $obat->harga_beli_enc = AesCrypto::pastikanTerenkripsi(
+                $obat->getRawOriginal('harga_beli'),
+                (string) $obat->harga_beli
+            );
+
             $obat->daftar_batch = $obat->batches->map(fn ($b) => [
                 'id'                => $b->id,
                 'kode_batch'        => $b->kode_batch,
                 'supplier'          => $b->supplier ?? '-',
+                'supplier_enc'      => $b->supplier ? AesCrypto::pastikanTerenkripsi($b->getRawOriginal('supplier'), (string) $b->supplier) : null,
                 'tgl_kadaluarsa'    => $b->tgl_kadaluarsa?->format('Y-m-d'),
                 'stok'              => (int) $b->stok,
                 'status_kadaluarsa' => $b->kadaluarsa_info['label'],
@@ -515,6 +523,14 @@ class ApiController extends Controller
                 ? Transaksi::METODE_QRIS
                 : Transaksi::METODE_CASH;
             $trx->metode_bayar_label = $trx->metode_bayar_label;
+            $trx->total_bayar_enc = AesCrypto::pastikanTerenkripsi(
+                $trx->getRawOriginal('total_bayar'),
+                (string) $trx->total_bayar
+            );
+            $trx->kembalian_enc = AesCrypto::pastikanTerenkripsi(
+                $trx->getRawOriginal('kembalian'),
+                (string) $trx->kembalian
+            );
             return $trx;
         })->values();
 

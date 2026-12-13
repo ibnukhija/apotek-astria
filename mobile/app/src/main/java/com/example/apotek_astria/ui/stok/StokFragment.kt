@@ -27,6 +27,7 @@ import com.example.apotek_astria.model.ObatBatchModel
 import com.example.apotek_astria.model.ObatModel
 import com.example.apotek_astria.network.ApiConfig
 import com.example.apotek_astria.network.ApiRequest
+import com.example.apotek_astria.network.AesCrypto
 import com.example.apotek_astria.ui.opname.StokOpnameActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -246,17 +247,32 @@ class StokFragment : Fragment() {
                     if (batchArr != null) {
                         for (j in 0 until batchArr.length()) {
                             val b = batchArr.getJSONObject(j)
+                            val supplierPlain = if (!b.isNull("supplier_enc")) {
+                                AesCrypto.decrypt(b.optString("supplier_enc", ""))
+                                    ?: (if (b.isNull("supplier")) "-" else b.optString("supplier", "-"))
+                            } else {
+                                if (b.isNull("supplier")) "-" else b.optString("supplier", "-")
+                            }
+
                             batchList.add(
                                 ObatBatchModel(
                                     kodeBatch = b.optString("kode_batch", "-"),
-                                    supplier = if (b.isNull("supplier")) "-" else b.optString("supplier", "-"),
+                                    supplier = supplierPlain, 
                                     tglKadaluarsa = if (b.isNull("tgl_kadaluarsa")) "" else b.optString("tgl_kadaluarsa", ""),
-                                    stok = b.optInt("stok", 0),
+                                    stok = b.optInt("stok",0),
                                     statusKadaluarsa = b.optString("status_kadaluarsa", "Belum diatur")
                                 )
                             )
                         }
                     }
+
+                    val hargaBeliPlain = if (!o.isNull("harga_beli_enc")) {
+                        AesCrypto.decrypt(o.optString("harga_beli_enc", ""))?.toIntOrNull()
+                            ?: o.optInt("harga_beli", 0)
+                    } else {
+                        o.optInt("harga_beli", 0)
+                    }
+                    
                     temporaryList.add(
                         ObatModel(
                             id = o.optInt("id"),
@@ -264,7 +280,7 @@ class StokFragment : Fragment() {
                             namaObat = o.optString("nama_obat"),
                             kategori = o.optJSONObject("kategori")?.optString("nama_kategori", "-") ?: "-",
                             satuan = o.optString("satuan", "-"),
-                            hargaBeli = o.optInt("harga_beli", 0),
+                            hargaBeli = hargaBeliPlain,
                             margin = o.optDouble("margin", 0.0),
                             tipeMargin = o.optString("tipe_margin", "nominal"),
                             hargaJual = o.optInt("harga_jual", 0),

@@ -47,4 +47,8 @@ return [
         'model' => (string) env('GROQ_MODEL', 'llama-3.3-70b-versatile'),
     ],
 
+    'aes' => [
+        'key' => (string) env('AES_DB_KEY', ''),
+    ],
+
 ];

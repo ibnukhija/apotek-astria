@@ -27,6 +27,7 @@ import com.example.apotek_astria.model.LaporanItemModel
 import com.example.apotek_astria.model.TransaksiModel
 import com.example.apotek_astria.network.ApiConfig
 import com.example.apotek_astria.network.ApiRequest
+import com.example.apotek_astria.network.AesCrypto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -261,6 +262,21 @@ class RiwayatFragment : Fragment() {
                                 }
 
                                 val formatWaktu = ApiConfig.formatWaktuIso(obj.optString("created_at"), "dd/MM/yyyy HH:mm")
+                                
+                                val totalBayarPlain = if (!obj.isNull("total_bayar_enc")) {
+                                    AesCrypto.decrypt(obj.optString("total_bayar_enc", ""))?.toIntOrNull()
+                                    ?: obj.optInt("total_bayar", 0)
+                                } else {
+                                    obj.optInt("total_bayar", 0)
+                                }
+
+                                val kembalianPlain = if (!obj.isNull("kembalian_enc")) {
+                                    AesCrypto.decrypt(obj.optString("kembalian_enc", ""))?.toIntOrNull()
+                                    ?: obj.optInt("kembalian", 0)
+                                } else {
+                                    obj.optInt("kembalian", 0)
+                                }
+                                
                                 temporaryList.add(
                                     TransaksiModel(
                                         id = obj.optInt("id"),
@@ -270,8 +286,8 @@ class RiwayatFragment : Fragment() {
                                         metodeBayar = metode,
                                         metodeBayarLabel = metodeLabel,
                                         totalHarga = obj.optInt("total_harga", 0),
-                                        totalBayar = obj.optInt("total_bayar", 0),
-                                        kembalian = obj.optInt("kembalian", 0),
+                                        totalBayar = totalBayarPlain,
+                                        kembalian = kembalianPlain,
                                         details = detailList
                                     )
                                 )

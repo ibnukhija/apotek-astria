@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Casts\AesCast;
 
 class ObatBatch extends Model
 {
@@ -16,6 +17,8 @@ class ObatBatch extends Model
         return [
             'tgl_terima'     => 'date:Y-m-d',
             'tgl_kadaluarsa' => 'date:Y-m-d',
+            'supplier'       => AesCast::class . ':string',
+            'harga_beli'     => AesCast::class . ':int',
         ];
     }
 

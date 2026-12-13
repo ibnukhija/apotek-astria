@@ -7,6 +7,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Casts\AesCast;
 
 class Obat extends Model
 {
@@ -33,6 +34,7 @@ class Obat extends Model
         return [
             'margin'         => 'float',
             'tgl_kadaluarsa' => 'date:Y-m-d',
+            'harga_beli'     => AesCast::class . ':int',
         ];
     }
 

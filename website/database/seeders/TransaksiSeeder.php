@@ -1726,7 +1726,8 @@ class TransaksiSeeder extends Seeder
             foreach ($transaksiList as $index => $trxData) {
                 $waktu = $trxData['waktu'];
                 // Generate kode unik konsisten berdasarkan urutan dan tanggal
-                $suffix = strtoupper(substr(md5($index . '-' . $waktu->format('YmdHis')), 0, 5));
+                $urut = str_pad(strtoupper(base_convert((string) $index, 10, 36)), 3, '0', STR_PAD_LEFT);
+                $suffix = $urut . strtoupper(substr(md5($index . '-' . $waktu->format('YmdHis')), 0, 2));
                 $noTransaksi = 'TRX-' . $waktu->format('Ymd') . '-' . $suffix;
 
                 // Jika transaksi sudah ada, lewati

@@ -34,9 +34,9 @@ class ProfilApotek extends Model
 
         return new self([
             'nama_apotek'      => 'Apotek Astria 2 Farma',
-            'alamat'           => 'Jl. Mastrip No.79A, Sukorame, Kec. Mojoroto, Kota Kediri',
-            'latitude'         => '-7.8166',
-            'longitude'        => '112.0116',
+            'alamat'           => 'Jl. Mastrip No.79A, RT.030/RW.009, Sukorame, Kec. Mojoroto, Kota Kediri',
+            'latitude'         => '-7.810582',
+            'longitude'        => '111.985766',
             'jam_buka'         => self::DEFAULT_JAM_BUKA,
             'jam_tutup'        => self::DEFAULT_JAM_TUTUP,
             'buka_24_jam'      => false,
