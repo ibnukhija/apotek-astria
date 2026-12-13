@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView 
+<ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -125,6 +125,22 @@
                 android:layout_marginTop="8dp"
                 android:backgroundTint="#FFFFFF"
                 android:text="Edit Profil Apotek     ›"
+                android:textColor="#333333" />
+            <Button
+                android:id="@+id/btnBukaChatbot"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#FFFFFF"
+                android:text="Asisten AI (Chatbot)     ›"
+                android:textColor="#333333" />
+            <Button
+                android:id="@+id/btnBukaPanduan"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#FFFFFF"
+                android:text="Panduan Penggunaan     ›"
                 android:textColor="#333333" />
         </LinearLayout>
         <!-- HALAMAN EDIT PROFIL -->
@@ -622,7 +638,6 @@
                     android:inputType="number"
                     android:padding="12dp"
                     android:textSize="14sp" />
-                <!-- BARU: jam pengingat harian (TimePickerDialog) -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -699,14 +714,6 @@
                 android:layout_marginTop="16dp"
                 android:backgroundTint="#2A9D8F"
                 android:text="+ Kelola Akun Karyawan"
-                android:textColor="#FFFFFF" />
-            <Button
-                android:id="@+id/btnBukaChatbot"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="12dp"
-                android:backgroundTint="#2A9D8F"
-                android:text="Asisten AI (Chatbot)"
                 android:textColor="#FFFFFF" />
         </LinearLayout>
     </LinearLayout>

@@ -38,6 +38,9 @@ object ApiConfig {
     const val KEY_TOKEN = "AUTH_TOKEN"
     const val URL_CHATBOT = "$BASE_URL/chatbot"
 
+    // Halaman panduan di server Laravel (dibuka lewat WebView), mengikuti BASE_URL
+    val URL_PANDUAN: String get() = BASE_URL.removeSuffix("/api") + "/panduan"
+
     fun sesiPref(context: Context) =
         context.applicationContext.getSharedPreferences(PREF_SESI, Context.MODE_PRIVATE)
 

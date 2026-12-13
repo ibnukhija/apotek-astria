@@ -14,6 +14,9 @@ Route::get('/', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+// Halaman panduan publik (dibuka dari WebView di aplikasi mobile)
+Route::view('/panduan', 'panduan');
+
 Route::middleware(['auth', 'cekrole:karyawan'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('/obat/{id}/terima-stok', [ObatController::class, 'terimaStok'])->name('obat.terimaStok');
