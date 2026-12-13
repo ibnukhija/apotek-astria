@@ -29,6 +29,30 @@ import com.example.apotek_astria.ui.karyawan.KaryawanActivity
 import org.json.JSONArray
 import org.json.JSONObject
 import com.example.apotek_astria.ui.chat.ChatActivity
+import android.annotation.SuppressLint
+import android.location.LocationManager
+import android.view.MotionEvent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.osmdroid.bonuspack.routing.OSRMRoadManager
+import org.osmdroid.bonuspack.routing.Road
+import org.osmdroid.bonuspack.routing.RoadManager
+import org.osmdroid.config.Configuration
+import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polygon
+import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
+import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
+import java.io.File
+import java.util.Locale
 
 class ProfilFragment : Fragment() {
 
@@ -41,6 +65,17 @@ class ProfilFragment : Fragment() {
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             tampilkan(Halaman.MENU)
+        }
+    }
+
+    // Konfigurasi osmdroid
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val appCtx = requireContext().applicationContext
+        Configuration.getInstance().apply {
+            load(appCtx, appCtx.getSharedPreferences("osmdroid_prefs", Context.MODE_PRIVATE))
+            userAgentValue = appCtx.packageName
+            osmdroidTileCache = File(appCtx.cacheDir, "osmdroid").apply { mkdirs()}
         }
     }
 
@@ -70,6 +105,7 @@ class ProfilFragment : Fragment() {
         siapkanNavigasi()
         siapkanNotifikasi()
         siapkanFormOperasional()
+        siapkanPeta()
 
         binding.btnSimpan.setOnClickListener { simpanProfil() }
 
@@ -115,6 +151,15 @@ class ProfilFragment : Fragment() {
 
         // Tombol back sistem hanya dicegat saat bukan di menu utama
         backCallback.isEnabled = halaman != Halaman.MENU
+
+        if (halaman == Halaman.EDIT_PROFIL) {
+            binding.mapApotek.post {
+                if (_binding != null) {
+                    binding.mapApotek.onResume()
+                    perbaruiPetaDariInput()
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------
@@ -307,8 +352,12 @@ class ProfilFragment : Fragment() {
                         binding.tvNamaApotekMenu.text = namaApotek
                         binding.etNamaApotek.setText(namaApotek)
                         binding.etAlamat.setText(alamat)
+                        
+                        sedangSinkronKoordinat = true
                         binding.etLatitude.setText(data.teks("latitude"))
                         binding.etLongitude.setText(data.teks("longitude"))
+                        sedangSinkronKoordinat = false
+                        perbaruiPetaDariInput()
 
                         binding.tvRingkasanAlamat.text =
                             if (alamat.isBlank()) "Alamat belum diisi" else alamat
@@ -443,7 +492,259 @@ class ProfilFragment : Fragment() {
         }
     }
 
+    // Peta OpenStreetMaps (Marker, Polygon, Tap Pilih Titik & Routing)
+    private var markerApotek: Marker? = null
+    private var polygonArea: Polygon? = null
+    private var polylineRute: Polyline? = null
+    private var myLocationOverlay: MyLocationNewOverlay? = null
+    private var sedangSinkronKoordinat = false
+    private var aksiSetelahIzinLokasi: (() -> Unit)? = null
+
+    private val izinLokasi = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { hasil ->
+        val diizinkan = hasil[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            hasil[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (diizinkan) {
+            aktifkanLayerLokasi()
+            aksiSetelahIzinLokasi?.invoke()
+        } else {
+            toast("Izin lokasi ditolak")
+        }
+        aksiSetelahIzinLokasi = null
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun siapkanPeta() {
+        val map = binding.mapApotek
+        map.setTileSource(TileSourceFactory.OpenTopo)
+        map.setMultiTouchControls(true)
+        map.controller.setZoom(16.0)
+
+        // Supaya ScrollView tidak bertabrakan dengan scroll layar
+        map.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                    v.parent.requestDisallowInterceptTouchEvent(true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    v.parent.requestDisallowInterceptTouchEvent(false)
+            }
+            false
+        }
+
+        // Ketuk peta untuk memindahkan titik & mengisi kolom Latitude/Longitude
+        val tapReceiver = object : MapEventsReceiver {
+            override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
+                p ?: return false
+                isiInputDanGeserPeta(p.latitude, p.longitude)
+                return true
+            }
+
+            override fun longPressHelper(p: GeoPoint?): Boolean = false
+        }
+        map.overlays.add(MapEventsOverlay(tapReceiver))
+
+        if (sudahIzinLokasi()) {
+            aktifkanLayerLokasi()
+        }
+
+        // Ketik/ganti latitude atau longitude maka peta langsung bergeser (live preview)
+        binding.etLatitude.doAfterTextChanged {
+            if (!sedangSinkronKoordinat) perbaruiPetaDariInput()
+        }
+        binding.etLongitude.doAfterTextChanged {
+            if (!sedangSinkronKoordinat) perbaruiPetaDariInput()
+        }
+
+        binding.btnGpsLokasi.setOnClickListener {
+            jalankanDenganIzinLokasi {
+                val gps = ambilLokasiGpsTerakhir()
+                if (gps == null) {
+                    toast("Menunggu sinyal GPS, coba ketuk lagi sebentar lagi")
+                } else {
+                    isiInputDanGeserPeta(gps.latitude, gps.longitude)
+                }
+            }
+        }
+
+        binding.btnRuteApotek.setOnClickListener {
+            jalankanDenganIzinLokasi { gambarRuteDariGps() }
+        }
+
+        perbaruiPosisiPeta(-7.8166, 112.0116, pindahkanKamera = true)
+    }
+
+    private fun isiInputDanGeserPeta(lat: Double, lng: Double) {
+        sedangSinkronKoordinat = true
+        binding.etLatitude.setText(String.format(Locale.US, "%.6f", lat))
+        binding.etLongitude.setText(String.format(Locale.US, "%.6f", lng))
+        sedangSinkronKoordinat = false
+        perbaruiPosisiPeta(lat, lng, pindahkanKamera = true)
+    }
+
+    private fun perbaruiPetaDariInput() {
+        val lat = binding.etLatitude.text.toString().trim().toDoubleOrNull() ?: return
+        val lng = binding.etLongitude.text.toString().trim().toDoubleOrNull() ?: return
+        if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return
+        perbaruiPosisiPeta(lat, lng, pindahkanKamera = true)
+    }
+
+    private fun perbaruiPosisiPeta(lat: Double, lng: Double, pindahkanKamera: Boolean) {
+        if (_binding == null) return
+        val map = binding.mapApotek
+        val titik = GeoPoint(lat, lng)
+
+        val polygon = polygonArea ?: Polygon(map).also {
+            it.fillPaint.color = Color.argb(55, 42, 157, 143)
+            it.outlinePaint.color = Color.parseColor("#2A9D8F")
+            it.outlinePaint.strokeWidth = 4f
+            map.overlays.add(it)
+            polygonArea = it
+        }
+        polygon.points = Polygon.pointsAsCircle(titik, 500.0) // Area radius 500 meter
+
+        val marker = markerApotek ?: Marker(map).also {
+            it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            map.overlays.add(it)
+            markerApotek = it
+        }
+        marker.position = titik
+        marker.title = binding.etNamaApotek.text.toString().trim().ifBlank { "Apotek Astria 2 Farma" }
+        marker.snippet = String.format(Locale.US, "%.6f, %.6f", lat, lng)
+
+        // Bersihkan garis rute lama bila koordinat berubah
+        polylineRute?.let {
+            map.overlays.remove(it)
+            polylineRute = null
+            binding.tvInfoRute.visibility = View.GONE
+        }
+
+        if (pindahkanKamera) {
+            if (map.width > 0) map.controller.animateTo(titik)
+            else map.controller.setCenter(titik)
+        }
+        map.invalidate()
+    }
+
+    private fun sudahIzinLokasi(): Boolean {
+        val ctx = requireContext()
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun jalankanDenganIzinLokasi(aksi: () -> Unit) {
+        if (sudahIzinLokasi()) {
+            aktifkanLayerLokasi()
+            aksi()
+        } else {
+            aksiSetelahIzinLokasi = aksi
+            izinLokasi.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    private fun aktifkanLayerLokasi() {
+        if (_binding == null || myLocationOverlay != null) return
+        val overlay = MyLocationNewOverlay(GpsMyLocationProvider(requireContext()), binding.mapApotek)
+        overlay.enableMyLocation()
+        binding.mapApotek.overlays.add(overlay)
+        myLocationOverlay = overlay
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun ambilLokasiGpsTerakhir(): GeoPoint? {
+        myLocationOverlay?.myLocation?.let { return it }
+        val lm = requireContext().getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val providers = listOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER
+        )
+        for (provider in providers) {
+            val loc = runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+            if (loc != null) return GeoPoint(loc.latitude, loc.longitude)
+        }
+        return null
+    }
+
+    private fun gambarRuteDariGps() {
+        val start = ambilLokasiGpsTerakhir()
+        if (start == null) {
+            toast("Menunggu sinyal GPS, coba ketuk lagi sebentar lagi")
+            return
+        }
+        val tujuan = markerApotek?.position ?: run {
+            toast("Koordinat apotek belum valid")
+            return
+        }
+
+        binding.btnRuteApotek.isEnabled = false
+        binding.tvInfoRute.visibility = View.VISIBLE
+        binding.tvInfoRute.text = "Menghitung rute ke apotek..."
+
+        val appCtx = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val road = withContext(Dispatchers.IO) {
+                runCatching {
+                    val roadManager: RoadManager = OSRMRoadManager(appCtx, appCtx.packageName)
+                    roadManager.getRoad(arrayListOf(start, tujuan))
+                }.getOrNull()
+            }
+
+            if (!isAdded || _binding == null) return@launch
+            binding.btnRuteApotek.isEnabled = true
+
+            if (road == null || road.mStatus != Road.STATUS_OK) {
+                binding.tvInfoRute.visibility = View.GONE
+                toast("Gagal mendapatkan rute perjalanan")
+                return@launch
+            }
+
+            polylineRute?.let { binding.mapApotek.overlays.remove(it) }
+            val rute = RoadManager.buildRoadOverlay(road).apply {
+                outlinePaint.color = Color.rgb(31, 122, 111)
+                outlinePaint.strokeWidth = 10f
+            }
+            polylineRute = rute
+            binding.mapApotek.overlays.add(rute)
+            binding.mapApotek.invalidate()
+
+            rute.bounds?.let { bbox ->
+                binding.mapApotek.zoomToBoundingBox(bbox, true, 80)
+            }
+
+            val detik = road.mDuration.toLong()
+            val jam = detik / 3600
+            val menit = (detik % 3600) / 60
+            binding.tvInfoRute.text = String.format(
+                Locale.forLanguageTag("id-ID"),
+                "Jarak: %.2f km • Estimasi: %d jam %d menit",
+                road.mLength, jam, menit
+            )
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (_binding != null) binding.mapApotek.onResume()
+    }
+
+    override fun onPause() {
+        if (_binding != null) binding.mapApotek.onPause()
+        super.onPause()
+    }
+
     override fun onDestroyView() {
+        myLocationOverlay?.disableMyLocation()
+        binding.mapApotek.onDetach()
+        markerApotek = null
+        polygonArea = null
+        polylineRute = null
+        myLocationOverlay = null
         super.onDestroyView()
         _binding = null
     }
